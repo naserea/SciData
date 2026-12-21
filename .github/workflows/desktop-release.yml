@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing GitHub Release tag to upload installers to (for example v1.0.1)'
+        required: true
+        default: 'v1.0.1'
 
 permissions:
   contents: write
@@ -51,7 +56,7 @@ jobs:
         if: matrix.platform == 'mac'
         run: npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
       - name: Upload build artefacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: veristat-${{ matrix.platform }}-${{ matrix.arch }}
           path: release/*
@@ -62,8 +67,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Check out source
+        uses: actions/checkout@v5
       - name: Download all installers
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           path: release
           merge-multiple: true
@@ -71,8 +78,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
-            echo "Manual workflow runs build artefacts only; tag a release to publish assets."
-            exit 0
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          else
+            RELEASE_TAG="${{ inputs.release_tag }}"
           fi
-          gh release upload "${GITHUB_REF_NAME}" release/* --clobber
+          if [[ -z "$RELEASE_TAG" ]]; then
+            echo "No release tag supplied; cannot publish assets." >&2
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" release/* --clobber
