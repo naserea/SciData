@@ -1,11 +1,51 @@
-<div align="center">
+# VeriStat Lab
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+AI-powered scientific data analysis, statistical reproduction, Analytical Chemistry / EME optimisation, DOE / Response Surface Methodology (RSM), and publication-grade visualisation platform.
 
-  <h1>Built with AI Studio</h2>
+## Prerequisites
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **Node.js** `>= 22.12.0` (Node 22 LTS recommended — includes native TypeScript support for `npm start`)
+- **npm** `>= 10` (bundled with Node 22)
+- Optional: a Google Gemini API key (`GEMINI_API_KEY`) for AI-assisted full-section paper analysis (`/api/analyze-paper`) and published table/figure reconstruction (`/api/reconstruct-paper`). All local statistical, DOE/RSM, EME, calibration, digitiser, CSV/Excel/ODS parsing, and export workflows run offline without an API key.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Local Setup & Run (macOS / Linux / Windows)
 
-</div>
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables (optional, only required for AI paper endpoints):**
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` and set `GEMINI_API_KEY` to your Gemini API key. Never commit `.env`.
+
+3. **Start the development server (port 3000):**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` in your browser.
+
+## Production Build & Launch
+
+```bash
+npm run build
+npm start
+```
+
+> **Note:** On macOS/Linux, `npm start` sets `NODE_ENV=production` and serves the compiled `dist/` bundle via `node server.ts` on `http://localhost:3000` (override the port with `PORT=8080 npm start`). On Windows PowerShell, run `$env:NODE_ENV="production"; node server.ts`.
+
+## Verification Commands
+
+```bash
+npm run lint   # TypeScript type-check (tsc --noEmit)
+npm test       # Run all unit tests (stats, advanced, DOE/RSM, XLSX/ODS & storage migration)
+npm run build  # Production Vite bundle
+```
+
+## Supported File Formats
+
+- **Import:** `.pdf` (research articles), `.xlsx` (Excel OOXML), `.ods` (OpenDocument Spreadsheet), `.csv` / `.tsv` (UTF-8, UTF-16, Windows-1252 auto-detected), `.png` / `.jpg` / `.webp` (Figure Digitiser).
+  - *Note on legacy `.xls`:* Binary Excel 97–2003 (`.xls`) files are intentionally rejected after replacing `xlsx@0.18.5` (SheetJS) to eliminate its high-severity advisories (`GHSA-4r6h-8v6p-xvw6`, `GHSA-5pgg-2g8v-p4x9`). Re-save legacy `.xls` files as `.xlsx` or `.csv` in Excel, LibreOffice Calc, or Apple Numbers.
+- **Export:** Individual `.svg`, 300/600 DPI `.png`, `.pdf`, `.csv`, `.tex` (LaTeX `booktabs`), `.md`, multi-sheet `.xlsx`, Audit `.pdf`, `.json`, plus bulk `Download All Figures (.zip)`, `Download All Tables (.zip)`, and `Complete Scientific Report (.pdf)`.

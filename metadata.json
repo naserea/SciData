@@ -1,0 +1,8 @@
+{
+  "name": "VeriStat Lab",
+  "description": "General-purpose scientific data analysis, independent statistical reproduction, data integrity auditing, and publication-quality visualisation platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

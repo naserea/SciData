@@ -1,0 +1,43 @@
+import type { ChartRendererKind, PaperSectionName } from '../types.ts';
+
+export const ALL_PAPER_SECTIONS: PaperSectionName[] = [
+  'Abstract',
+  'Introduction',
+  'Materials and Methods',
+  'Experimental Design',
+  'Statistical Analysis',
+  'Results',
+  'Discussion',
+  'Conclusion',
+  'Supplementary Materials',
+  'Tables and Figure Captions',
+];
+
+export const ALLOWED_AI_RENDERERS: ChartRendererKind[] = [
+  'diagram_workflow',
+  'diagram_exp_design',
+  'generic_boxplot',
+  'generic_violin',
+  'generic_bar_error',
+  'adv_grouped_bar',
+  'generic_histogram',
+  'generic_qq',
+  'generic_scatter',
+  'generic_calibration',
+  'generic_bland_altman',
+  'generic_corr_heatmap',
+  'generic_stacked_bar',
+  'generic_pca',
+  'generic_missingness',
+  'generic_anova_tukey',
+  'generic_line_kinetic',
+  'adv_kaplan_meier',
+  'adv_roc_pr',
+  'adv_contour_rsm',
+  'adv_kmeans_cluster',
+  'adv_forest_generic',
+  'adv_spectrum',
+  'adv_time_series',
+  'adv_graphical_summary',
+  'awaiting_placeholder',
+];
