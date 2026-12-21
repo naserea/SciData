@@ -6,6 +6,7 @@
 - Existing React/Vite renderer and Express API retained.
 - Express runs as an Electron utility process and binds only to **127.0.0.1** on a dynamically selected local port.
 - GitHub Actions builds installers on version-tag pushes and uploads artefacts to the matching GitHub Release.
+- The root `LICENSE` file is included in each packaged desktop application.
 
 ## Local build
 
@@ -29,8 +30,8 @@ Build output is written to `release/`.
 
 ## Release process
 
-1. Ensure the app version in `package.json` matches the intended release (currently 1.0.1).
-2. Push a version tag, for example `v1.0.1`.
+1. Ensure the app version in `package.json` matches the intended release (currently 1.0.2).
+2. Push a version tag, for example `v1.0.2`.
 3. Create a GitHub Release for that tag (draft is acceptable).
 4. GitHub Actions builds Windows x64 and macOS x64/arm64 installers, then uploads them to the matching release.
 
