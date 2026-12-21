@@ -7,9 +7,12 @@ files:
   - server.bundle.mjs
   - electron/**/*
   - package.json
+  - LICENSE
   - node_modules/**/*
 asar: true
 mac:
+  # No Apple Developer ID certificate is available; produce an explicitly unsigned build.
+  identity: null
   category: public.app-category.education
   target:
     - target: dmg
