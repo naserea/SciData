@@ -70,7 +70,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
       - name: Download all installers
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v7
         with:
           path: release
           merge-multiple: true
