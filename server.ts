@@ -9,7 +9,8 @@ import { ALL_PAPER_SECTIONS, ALLOWED_AI_RENDERERS } from './src/core/ai/constant
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = process.env.PORT !== undefined ? Number(process.env.PORT) : 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Shared Gemini client factory (server-side only; never exposes GEMINI_API_KEY)
@@ -347,7 +348,9 @@ async function callGeminiWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Pro
   throw lastErr;
 }
 
-async function startServer() {
+export async function startServer(options: { port?: number; host?: string; distDir?: string } = {}) {
+  const port = options.port ?? PORT;
+  const host = options.host ?? HOST;
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
@@ -810,7 +813,7 @@ ${clippedText}
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = options.distDir ?? path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
     app.use((req, res) => {
       if (req.path.startsWith('/api/')) {
@@ -826,12 +829,16 @@ ${clippedText}
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VeriStat Lab server running on http://0.0.0.0:${PORT} (${IS_PROD ? 'production' : 'development'})`);
+  const listener = app.listen(port, host, () => {
+    const address = listener.address();
+    console.log(`VeriStat Lab server running on http://${host}:${typeof address === 'object' && address ? address.port : port} (${IS_PROD ? 'production' : 'development'})`);
   });
+  return listener;
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
