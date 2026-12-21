@@ -87,4 +87,17 @@ jobs:
             echo "No release tag supplied; cannot publish assets." >&2
             exit 1
           fi
-          gh release upload "$RELEASE_TAG" release/* --clobber
+          ASSETS=()
+          while IFS= read -r -d '' file; do
+            ASSETS+=("$file")
+          done < <(find release -type f \\( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \\) -print0)
+
+          if [[ ${#ASSETS[@]} -eq 0 ]]; then
+            echo "No installer files found in the downloaded artefacts." >&2
+            find release -maxdepth 4 -print >&2
+            exit 1
+          fi
+
+          printf 'Uploading installer files:\\n'
+          printf ' - %s\\n' "${ASSETS[@]}"
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
