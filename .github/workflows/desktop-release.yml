@@ -98,6 +98,12 @@ jobs:
             exit 1
           fi
 
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "VeriStat Lab ${RELEASE_TAG#v}" \
+              --notes "VeriStat Lab desktop release ${RELEASE_TAG}. See the repository README and DESKTOP_BUILD.md for licensing, platform support, and unsigned-install guidance."
+          fi
+
           printf 'Uploading installer files:\n'
           printf ' - %s\n' "${ASSETS[@]}"
           gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
