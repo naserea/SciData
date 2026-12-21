@@ -2,6 +2,28 @@
 
 AI-powered scientific data analysis, statistical reproduction, Analytical Chemistry / EME optimisation, DOE / Response Surface Methodology (RSM), and publication-grade visualisation platform.
 
+## Desktop downloads
+
+Pre-built installers for Windows and macOS are published on the [GitHub Releases page](https://github.com/naserea/SciData/releases/latest).
+
+- **Windows 10/11 (64-bit):** download the `.exe` installer.
+- **macOS Apple Silicon (M1/M2/M3/M4):** download the `arm64.dmg` installer.
+- **macOS Intel:** download the `x64.dmg` installer.
+
+See [DESKTOP_BUILD.md](DESKTOP_BUILD.md) for build details, platform support, signing status, and verification notes.
+
+## Licence and commercial use
+
+The original VeriStat Lab software in this repository is made publicly available under the **PolyForm Noncommercial License 1.0.0**. The source code can be viewed, and the software can be used, modified, and redistributed only for purposes permitted by that licence. **Commercial use is not granted by this public repository.** Commercial use, resale, commercial deployment, or offering the software as part of a paid product or service requires a separate written commercial licence from the copyright holder.
+
+The PolyForm Noncommercial licence expressly permits qualifying noncommercial uses, including use by educational institutions and public research organisations, subject to its full terms. It is a source-available, noncommercial licence and **is not an OSI-approved Open Source licence**, because it restricts commercial use.
+
+For commercial licensing enquiries, contact the repository owner through the [GitHub profile](https://github.com/naserea).
+
+The licence applies only to software and other material for which the VeriStat Lab copyright holder has the rights to grant it. Third-party dependencies, fonts, icons, datasets, and other separately credited assets remain subject to their own licences and terms. Product names and trademarks are not licensed by this notice.
+
+Unless a release or file contains an explicit, different licensing notice, the same licence applies to the project-owned software in all public branches, tags, and GitHub Releases.
+
 ## Prerequisites
 
 - **Node.js** `>= 22.12.0` (Node 22 LTS recommended — includes native TypeScript support for `npm start`)
