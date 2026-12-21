@@ -22,7 +22,7 @@ For commercial licensing enquiries, contact the repository owner through the [Gi
 
 The licence applies only to software and other material for which the VeriStat Lab copyright holder has the rights to grant it. Third-party dependencies, fonts, icons, datasets, and other separately credited assets remain subject to their own licences and terms. Product names and trademarks are not licensed by this notice.
 
-Unless a release or file contains an explicit, different licensing notice, the same licence applies to the project-owned software in all public branches, tags, and GitHub Releases.
+This licence applies to the project-owned software in the current default branch and to releases from **v1.0.2 onwards**, unless a file or release contains an explicit, different licensing notice. Earlier tags and release binaries were published before this licence was added and are not covered by this grant unless separately stated.
 
 ## Prerequisites
 
