@@ -6,7 +6,7 @@
 - Existing React/Vite renderer and Express API retained.
 - Express runs as an Electron utility process and binds only to **127.0.0.1** on a dynamically selected local port.
 - GitHub Actions builds installers on version-tag pushes and uploads artefacts to the matching GitHub Release.
-- The root `LICENSE` file is included in each packaged desktop application.
+- The root `LICENSE` file is explicitly included in each packaged desktop application.
 
 ## Local build
 
@@ -41,7 +41,13 @@ Never embed a Gemini API key in the application, source code, installer, or GitH
 
 ## Signing and notarisation
 
-This initial pipeline does not sign Windows binaries or notarise macOS applications. Public distribution may therefore show SmartScreen/Gatekeeper warnings. Add a Windows code-signing certificate and Apple Developer ID/notarisation credentials as GitHub Actions secrets before broad public distribution.
+This pipeline currently produces unsigned Windows installers and explicitly unsigned macOS builds because no signing certificates are configured. On macOS, Gatekeeper may block the first launch or show an unidentified-developer warning. Users may need to remove the quarantine attribute or use Finder's Open Anyway flow; this is a local workaround, not a substitute for signing. The project does not claim Apple Developer ID signing or notarisation. For frictionless public macOS distribution, enrol in the Apple Developer Program, configure a Developer ID Application certificate and notarisation credentials as GitHub Actions secrets, then enable hardened-runtime signing and notarisation. Windows SmartScreen may likewise warn until a trusted code-signing certificate is configured.
+
+### First launch on macOS (unsigned build)
+
+1. Drag `VeriStat Lab.app` from the DMG into Applications.
+2. In Finder, Control-click the app and choose **Open**, then confirm **Open** if macOS offers that option.
+3. If Gatekeeper still blocks the app, use **System Settings → Privacy & Security → Open Anyway** only if you downloaded the installer from this repository's official Releases page and have verified its provenance. Do not use this workaround for files from untrusted sources.
 
 ## Verification still required
 
