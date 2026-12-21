@@ -32,8 +32,7 @@ Build output is written to `release/`.
 
 1. Ensure the app version in `package.json` matches the intended release (currently 1.0.2).
 2. Push a version tag, for example `v1.0.2`.
-3. Create a GitHub Release for that tag (draft is acceptable).
-4. GitHub Actions builds Windows x64 and macOS x64/arm64 installers, then uploads them to the matching release.
+3. GitHub Actions builds Windows x64 and macOS x64/arm64 installers. After all three builds succeed, the publish job creates the GitHub Release if it does not already exist, then uploads the installers.
 
 ## Gemini API key
 
