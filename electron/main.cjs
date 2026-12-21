@@ -3,6 +3,7 @@ const net = require('node:net');
 const path = require('node:path');
 
 let service;
+let serviceExited = false;
 let mainWindow;
 
 function reservePort() {
@@ -20,7 +21,7 @@ function reservePort() {
 async function waitForServer(url) {
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
-    if (service && service.exitCode !== null) throw new Error('The local application service stopped unexpectedly.');
+    if (serviceExited) throw new Error('The local application service stopped unexpectedly.');
     try {
       const response = await fetch(url);
       if (response.ok) return;
@@ -33,12 +34,14 @@ async function waitForServer(url) {
 async function createWindow() {
   const port = await reservePort();
   const appRoot = app.getAppPath();
+  serviceExited = false;
   service = utilityProcess.fork(path.join(appRoot, 'server.bundle.mjs'), [], {
     serviceName: 'VeriStat Lab local service',
     env: { ...process.env, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port), APP_ROOT: appRoot },
     stdio: 'pipe'
   });
   service.on('exit', code => {
+    serviceExited = true;
     if (mainWindow && !mainWindow.isDestroyed() && code !== 0) {
       dialog.showErrorBox('VeriStat Lab service stopped', 'The local service stopped. Please restart VeriStat Lab.');
     }
@@ -58,7 +61,7 @@ app.whenReady().then(createWindow).catch(error => {
   app.quit();
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('before-quit', () => { if (service && service.exitCode === null) service.kill(); });
+app.on('before-quit', () => { if (service && !serviceExited) service.kill(); });
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow().catch(error => dialog.showErrorBox('Unable to start VeriStat Lab', String(error)));
 });
