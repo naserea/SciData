@@ -325,14 +325,22 @@ export default function App() {
   };
 
   const handleCreateStudyFromImport = (newStudy: StudyProject, openAiAnalysis = false) => {
-    setStudies((prev) => [newStudy, ...prev]);
-    setActiveStudyId(newStudy.id);
+    const prepared: StudyProject =
+      (!newStudy.sequentialFigures || newStudy.sequentialFigures.length === 0) &&
+      newStudy.tables.length > 0
+        ? {
+            ...newStudy,
+            sequentialFigures: generateAllRelevantFiguresAutomatically(newStudy),
+          }
+        : newStudy;
+    setStudies((prev) => [prepared, ...prev]);
+    setActiveStudyId(prepared.id);
     setSens(DEFAULT_SENSITIVITY);
     setNav(openAiAnalysis ? 'ai_analysis' : 'overview');
     notify(
-      t(newStudy.tables.length === 1 ? 'toast.importedStudyOne' : 'toast.importedStudyMany', {
-        title: newStudy.shortTitle,
-        count: newStudy.tables.length,
+      t(prepared.tables.length === 1 ? 'toast.importedStudyOne' : 'toast.importedStudyMany', {
+        title: prepared.shortTitle,
+        count: prepared.tables.length,
       })
     );
   };
@@ -343,6 +351,7 @@ export default function App() {
       const proj = createEmptyProject(newTables[0].name, 'Analytical Chemistry');
       proj.tables = newTables;
       proj.activeTableId = newTables[0].id;
+      proj.sequentialFigures = generateAllRelevantFiguresAutomatically(proj);
       setStudies((prev) => [proj, ...prev]);
       setActiveStudyId(proj.id);
       notify(t('toast.createdWithSheets', { count: newTables.length }));
@@ -355,11 +364,15 @@ export default function App() {
         const updatedSlots = slotId
           ? s.missingSlots.map((sl) => (sl.id === slotId ? { ...sl, fulfilledByTableId: firstId } : sl))
           : s.missingSlots;
-        return {
+        const updated: StudyProject = {
           ...s,
           tables: [...s.tables, ...newTables],
           activeTableId: firstId,
           missingSlots: updatedSlots,
+        };
+        return {
+          ...updated,
+          sequentialFigures: generateAllRelevantFiguresAutomatically(updated),
         };
       })
     );

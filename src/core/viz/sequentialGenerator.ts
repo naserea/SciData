@@ -14,7 +14,7 @@ import type {
 } from '../types';
 import { classifyEmeColumns } from '../chem/analyticalChem';
 import { compareDoeModels, fitDoeModel } from '../doe/doeEngine';
-import { recommendChartsForStudy } from './recommender';
+import { buildGenericRecommendations, isPlottableTable, recommendChartsForStudy } from './recommender';
 
 /** Identify numeric factor candidates and response candidates strictly from real column profiles */
 export function autoDetectFactorsAndResponses(table: DataTableAsset): {
@@ -512,6 +512,88 @@ export function generateAllRelevantFiguresAutomatically(
     }
   }
 
+  // Multi-sheet / multi-block workbooks: automatically prepare the primary figure(s) for EVERY plottable worksheet/block
+  const isMultiSheetWorkbook = study.tables.length > 1;
+  const coveredTableIds = new Set<string>();
+  const addedSpecIds = new Set<string>(items.map((i) => i.spec.id));
+
+  if (isMultiSheetWorkbook) {
+    const pushTablePrimary = (tbl: DataTableAsset) => {
+      if (!isPlottableTable(tbl)) return;
+      const tblRecs = buildGenericRecommendations(study, tbl.id);
+      if (tblRecs.length === 0) return;
+
+      // Pick the most informative publication chart for this sheet/panel
+      let chosen: RecommendedChartSpec[] = [];
+      if (tbl.summarySpec) {
+        chosen = tblRecs.filter(
+          (r) => r.renderer === 'generic_anova_tukey' || r.renderer === 'generic_line_kinetic'
+        );
+      } else {
+        const isCalSheet =
+          /calibrat|linear|standard|curve|regression/i.test(tbl.name) ||
+          (tbl.columns.length === 2 &&
+            tbl.profiles.filter((p) => p.kind === 'continuous' || p.kind === 'ordinal').length === 2);
+        if (isCalSheet) {
+          const cal = tblRecs.find((r) => r.renderer === 'generic_calibration');
+          const scat = tblRecs.find((r) => r.renderer === 'generic_scatter');
+          if (cal) chosen = [cal];
+          else if (scat) chosen = [scat];
+        }
+        if (chosen.length === 0) {
+          const priorityOrder: RecommendedChartSpec['renderer'][] = [
+            'adv_kaplan_meier',
+            'adv_spectrum',
+            'adv_contour_rsm',
+            'adv_time_series',
+            'generic_bar_error',
+            'generic_calibration',
+            'generic_scatter',
+            'generic_boxplot',
+            'generic_anova_tukey',
+            'adv_grouped_bar',
+          ];
+          for (const kind of priorityOrder) {
+            const match = tblRecs.find((r) => r.renderer === kind);
+            if (match) {
+              chosen = [match];
+              break;
+            }
+          }
+        }
+        if (chosen.length === 0) {
+          chosen = tblRecs.slice(0, 1);
+        }
+      }
+
+      for (const spec of chosen) {
+        if (addedSpecIds.has(spec.id)) continue;
+        addedSpecIds.add(spec.id);
+        coveredTableIds.add(tbl.id);
+        const titledSpec: RecommendedChartSpec = spec.title.includes(tbl.name)
+          ? spec
+          : { ...spec, title: `${tbl.name}: ${spec.title}` };
+        pushItem(
+          titledSpec,
+          tbl.summarySpec
+            ? 'Experimental Results (Summary)'
+            : /calibrat/i.test(tbl.name)
+            ? 'Calibration & Method Validation'
+            : spec.paperSection ?? 'Worksheet Figures',
+          `${titledSpec.graphTypeLabel} generated directly from worksheet "${tbl.name}" (${tbl.rows.length} rows × ${tbl.columns.length} columns).`,
+          titledSpec.expectedInterpretation,
+          `${tbl.name} (n = ${tbl.rows.length})`,
+          titledSpec.calculationsText
+        );
+      }
+    };
+
+    for (const tbl of study.tables) {
+      if (items.length >= 40) break;
+      pushTablePrimary(tbl);
+    }
+  }
+
   // Merge non-duplicate available general recommendations from recommender (calibration, correlation heatmap, PCA, spectral, KM, etc.)
   const existingRenderers = new Set(items.map((i) => i.spec.renderer));
   const recs = recommendChartsForStudy(study).filter(
@@ -523,17 +605,22 @@ export function generateAllRelevantFiguresAutomatically(
   );
 
   for (const r of recs) {
-    if (items.length >= 18) break;
+    if (items.length >= 40) break;
+    if (addedSpecIds.has(r.id)) continue;
     // Skip redundant contour if doe_contour_2d already added
     if (r.renderer === 'adv_contour_rsm' && existingRenderers.has('doe_contour_2d')) continue;
-    if (existingRenderers.has(r.renderer) && !r.isOriginalReproduction) continue;
+    // Avoid repeating same renderer for already-covered multi-sheet tables
+    if (isMultiSheetWorkbook && r.tableId && coveredTableIds.has(r.tableId)) continue;
+    if (!isMultiSheetWorkbook && existingRenderers.has(r.renderer) && !r.isOriginalReproduction) continue;
+    addedSpecIds.add(r.id);
     existingRenderers.add(r.renderer);
+    const srcTbl = r.tableId ? study.tables.find((t) => t.id === r.tableId) : activeTable;
     pushItem(
       r,
       r.isOriginalReproduction ? 'Original Figure Reproductions' : r.paperSection ?? 'Additional Analyses',
       `${r.graphTypeLabel} displaying ${r.variablesText}.`,
       r.expectedInterpretation,
-      activeTable ? `${activeTable.name} (n = ${activeTable.rows.length})` : study.shortTitle,
+      srcTbl ? `${srcTbl.name} (n = ${srcTbl.rows.length})` : study.shortTitle,
       r.calculationsText
     );
   }

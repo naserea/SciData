@@ -1,4 +1,4 @@
-import type { PaperSectionName, RecommendedChartSpec, StudyProject } from '../types';
+import type { DataTableAsset, PaperSectionName, RecommendedChartSpec, StudyProject } from '../types';
 import { detectDatasetSignals } from '../stats/advanced';
 import { aiRecommendationsToChartSpecs } from '../ai/analysisSchema';
 import { getColumnDisplayLabel } from '../mapping/dataMappingEngine';
@@ -109,13 +109,90 @@ function buildConceptualSectionSpecs(study: StudyProject): RecommendedChartSpec[
  * Gemini AI section analysis to recommend ranked original reproductions (Category A) and
  * justified additional scientific visualisations across every paper section (Category B).
  */
+/**
+ * Determines whether a parsed worksheet/block contains real plottable experimental data
+ * (excluding tiny metadata, equation-box, or reported-parameter key/value note blocks).
+ */
+export function isPlottableTable(table: DataTableAsset): boolean {
+  if (!table || table.rows.length < 2 || table.columns.length < 2) return false;
+  if (table.summarySpec) {
+    const validSummaryRows = table.rows.filter((r) => {
+      const m = r[table.summarySpec!.meanCol];
+      return typeof m === 'number' && Number.isFinite(m);
+    });
+    return validSummaryRows.length >= 2;
+  }
+
+  const numericProfiles = table.profiles.filter(
+    (p) =>
+      (p.kind === 'continuous' || p.kind === 'ordinal' || p.kind === 'binary') &&
+      typeof p.min === 'number' &&
+      Number.isFinite(p.min) &&
+      p.nonMissing >= 2
+  );
+  if (numericProfiles.length === 0) return false;
+
+  // Skip tiny 2-row key/value note/equation/regression-parameter summary blocks
+  const isMetadataTitle =
+    /\b(equation\s*box|regression\s*parameters?\s*reported|check\s*:|recomputed\s*from|reported\s*in\s*the\s*paper|notes?|metadata|legend)\b/i.test(
+      table.name
+    );
+  if (table.rows.length <= 2 && table.columns.length <= 2 && isMetadataTitle) {
+    return false;
+  }
+  if (table.rows.length <= 2 && numericProfiles.length === 1) {
+    const textCol = table.profiles.find((p) => p.kind === 'text' || p.kind === 'categorical' || p.kind === 'binary');
+    if (textCol && isMetadataTitle) return false;
+  }
+
+  return true;
+}
+
 export function recommendChartsForStudy(study: StudyProject): RecommendedChartSpec[] {
   const specs: RecommendedChartSpec[] = [];
+  const seenIds = new Set<string>();
+  const pushUnique = (list: RecommendedChartSpec[]) => {
+    for (const s of list) {
+      if (seenIds.has(s.id)) continue;
+      seenIds.add(s.id);
+      specs.push(s);
+    }
+  };
 
-  // Always run the general-purpose engine on the active table (for newly uploaded datasets or extra uploaded sheets)
+  // Always run the general-purpose engine on the active table first, then cover all other plottable worksheets
   const activeTable = study.tables.find((t) => t.id === study.activeTableId) ?? study.tables[0];
   if (activeTable && (!study.isBenchmark || activeTable.id.startsWith('user_'))) {
-    specs.push(...buildGenericRecommendations(study, activeTable.id));
+    pushUnique(buildGenericRecommendations(study, activeTable.id));
+  }
+  if (study.tables.length > 1) {
+    for (const tbl of study.tables) {
+      if (tbl.id === activeTable?.id) continue;
+      if (study.isBenchmark && !tbl.id.startsWith('user_')) continue;
+      if (!isPlottableTable(tbl)) continue;
+      const tblRecs = buildGenericRecommendations(study, tbl.id);
+      // Put each additional worksheet's primary figure(s) first (calibration/ANOVA/bar/scatter)
+      const prioritized = tbl.summarySpec
+        ? tblRecs
+        : [
+            ...tblRecs.filter(
+              (r) =>
+                r.renderer === 'generic_calibration' ||
+                r.renderer === 'adv_spectrum' ||
+                r.renderer === 'adv_kaplan_meier' ||
+                r.renderer === 'adv_contour_rsm' ||
+                r.renderer === 'adv_time_series'
+            ),
+            ...tblRecs.filter(
+              (r) =>
+                r.renderer === 'generic_bar_error' ||
+                r.renderer === 'generic_scatter' ||
+                r.renderer === 'generic_boxplot'
+            ),
+            ...tblRecs,
+          ];
+      // Add up to 2 primary charts per additional worksheet so the Studio stays organised & complete
+      pushUnique(prioritized.slice(0, tbl.summarySpec ? 2 : 2));
+    }
   }
 
   // Merge validated AI-powered recommendations when the user has run Gemini Paper Analysis
@@ -214,13 +291,14 @@ export function buildGenericRecommendations(study: StudyProject, tableId: string
   const binCols = table.profiles
     .filter((p) => p.kind === 'binary' && !isExcluded(p.name))
     .map((p) => p.name);
+  const maxCatUnique = table.rows.length <= 30 ? 20 : 8;
   const catCols = table.profiles
     .filter(
       (p) =>
         !isExcluded(p.name) &&
         (p.kind === 'binary' || p.kind === 'categorical' || p.kind === 'ordinal') &&
         p.uniqueCount >= 2 &&
-        p.uniqueCount <= 8
+        p.uniqueCount <= maxCatUnique
     )
     .map((p) => p.name);
   const mappedCols = table.mapping

@@ -368,14 +368,20 @@ export function detectSummarySpec(
   headers: string[]
 ): DataTableAsset['summarySpec'] | undefined {
   if (headers.length < 3 || headers.length > 5) return undefined;
-  const sdIdx = headers.findIndex((h) => /\bsd\b|std\.?\s*dev|±/i.test(h));
+  const sdRegex =
+    /(?:^|[\s_(\[/\-–—])(sd|s\.d\.|std\.?\s*dev(?:iation)?|stdev|sem|s\.e\.m\.|se|error|err)(?:$|[\s_)\]/%±\-–—])|±/i;
+  const sdIdx = headers.findIndex((h) => sdRegex.test(h.trim()));
   if (sdIdx === -1) return undefined;
   const nMatch = headers[sdIdx].match(/n\s*=\s*(\d+)/i);
   const n = nMatch ? parseInt(nMatch[1], 10) : 3;
   const meanIdx = headers.findIndex(
-    (h, idx) => idx !== sdIdx && idx > 0 && /mean|recovery|response|er|yield|intensity|value|conc|%/i.test(h)
+    (h, idx) =>
+      idx !== sdIdx &&
+      idx > 0 &&
+      /mean|recovery|response|\ber\b|yield|intensity|value|conc|area|absorb|peak|ef\b|%/i.test(h)
   );
-  const resolvedMean = meanIdx !== -1 ? meanIdx : sdIdx === 2 ? 1 : 0;
+  const resolvedMean = meanIdx !== -1 ? meanIdx : sdIdx === 2 ? 1 : sdIdx === 0 ? 1 : 0;
+  if (resolvedMean === sdIdx || resolvedMean < 0 || resolvedMean >= headers.length) return undefined;
   const xIdx = headers.findIndex((_, idx) => idx !== sdIdx && idx !== resolvedMean);
   if (xIdx === -1) return undefined;
   const xLabel = headers[xIdx];

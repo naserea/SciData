@@ -594,20 +594,41 @@ export const GenericChartSvg: React.FC<GenericChartProps> = ({
   // 10. SUMMARY ANOVA & KINETIC FIT (for any uploaded mean±SD table!)
   if (renderer === 'generic_anova_tukey' && table.summarySpec) {
     const s = table.summarySpec;
-    const labels = rows.map((r) => String(r[s.xCol] ?? ''));
-    const means = rows.map((r) => Number(r[s.meanCol]));
-    const sds = rows.map((r) => Number(r[s.sdCol]));
-    if (labels.length < 2) return empty('Need ≥2 factor levels.');
+    const valid = rows
+      .map((r) => {
+        const meanVal = typeof r[s.meanCol] === 'number' ? (r[s.meanCol] as number) : Number(r[s.meanCol]);
+        const rawSd = r[s.sdCol];
+        const sdNum = rawSd === null || rawSd === undefined || rawSd === '' ? 0 : Number(rawSd);
+        return {
+          label: String(r[s.xCol] ?? '').trim(),
+          mean: meanVal,
+          sd: Number.isFinite(sdNum) && sdNum >= 0 ? sdNum : 0,
+        };
+      })
+      .filter((d) => d.label.length > 0 && Number.isFinite(d.mean));
+    if (valid.length < 2) return empty('Need ≥2 factor levels with valid numeric means.');
+    const labels = valid.map((d) => d.label);
+    const means = valid.map((d) => d.mean);
+    const sds = valid.map((d) => d.sd);
+    const hasSd = sds.some((v) => v > 0);
     const an = oneWayAnovaFromSummary(labels, means, sds, labels.map(() => s.n));
-    const yHi = Math.max(...an.groups.map((g) => g.mean + g.sd)) * 1.22;
+    const maxVal = Math.max(...an.groups.map((g) => g.mean + g.sd));
+    const yHi = Math.max(1e-6, (Number.isFinite(maxVal) && maxVal > 0 ? maxVal : 1) * 1.22);
     const ticks = niceTicks(0, yHi, 5);
+    const yTop = ticks[ticks.length - 1] > 0 ? ticks[ticks.length - 1] : yHi;
+    const rotateLabels = an.groups.length > 6 || labels.some((l) => l.length > 9);
     const px = 76;
     const py = headerH + 26;
     const pw = W - px - 36;
-    const ph = H - py - 56;
-    const sy = (v: number) => py + ph - (v / ticks[ticks.length - 1]) * ph;
+    const bottomPad = rotateLabels ? 86 : 56;
+    const ph = Math.max(120, H - py - bottomPad);
+    const sy = (v: number) => py + ph - (v / yTop) * ph;
     const slot = pw / an.groups.length;
-    const bw = Math.min(68, slot * 0.52);
+    const bw = Math.min(68, Math.max(14, slot * 0.54));
+    const subtitleStat =
+      hasSd && Number.isFinite(an.F) && Number.isFinite(an.p)
+        ? `Summary ANOVA F(${an.dfBetween},${an.dfWithin})=${an.F.toFixed(2)}, p=${formatP(an.p, 4)}, η²=${an.eta2.toFixed(2)} (n=${s.n}/level)`
+        : `Summary means across ${an.groups.length} levels (SD unavailable or zero)`;
     return wrap(
       <g>
         {ticks.map((t) => (
@@ -618,21 +639,46 @@ export const GenericChartSvg: React.FC<GenericChartProps> = ({
         ))}
         <rect x={px} y={py} width={pw} height={ph} fill="none" stroke={axisCol} />
         <text x={px + pw / 2} y={py - 8} textAnchor="middle" fontSize={fs - 1.4} fill="#0F172A">
-          {`Summary ANOVA F(${an.dfBetween},${an.dfWithin})=${an.F.toFixed(2)}, p=${formatP(an.p, 4)}, η²=${an.eta2.toFixed(2)} (n=${s.n}/level)`}
+          {subtitleStat}
         </text>
         {an.groups.map((g, i) => {
           const cx = px + slot * (i + 0.5);
           const eh = style.errorBarMode === 'sem' ? g.sem : style.errorBarMode === 'ci95' ? g.ci95High - g.mean : g.sd;
+          const barTop = sy(Math.max(0, Math.min(yTop, g.mean)));
+          const errTop = sy(Math.min(yTop, g.mean + (Number.isFinite(eh) ? eh : 0)));
+          const errBot = sy(Math.max(0, g.mean - (Number.isFinite(eh) ? eh : 0)));
+          const lblText = g.label.length > 22 ? `${g.label.slice(0, 20)}…` : g.label;
           return (
-            <g key={g.label}>
-              <rect x={cx - bw / 2} y={sy(g.mean)} width={bw} height={py + ph - sy(g.mean)} fill={pal[0]} fillOpacity={0.78} stroke="#0F172A" />
-              <line x1={cx} x2={cx} y1={sy(Math.min(ticks[ticks.length - 1], g.mean + eh))} y2={sy(Math.max(0, g.mean - eh))} stroke="#0F172A" strokeWidth={1.5} />
-              <text x={cx} y={sy(Math.min(ticks[ticks.length - 1], g.mean + eh)) - 6} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#0F172A">{g.cld}</text>
-              <text x={cx} y={py + ph + 17} textAnchor="middle" fontSize={fs - 1.2} fill="#0F172A">{g.label}</text>
+            <g key={`${g.label}_${i}`}>
+              <rect x={cx - bw / 2} y={barTop} width={bw} height={Math.max(0, py + ph - barTop)} fill={pal[0]} fillOpacity={0.78} stroke="#0F172A" />
+              {hasSd && eh > 0 && (
+                <>
+                  <line x1={cx} x2={cx} y1={errTop} y2={errBot} stroke="#0F172A" strokeWidth={1.5} />
+                  <line x1={cx - Math.min(6, bw * 0.25)} x2={cx + Math.min(6, bw * 0.25)} y1={errTop} y2={errTop} stroke="#0F172A" strokeWidth={1.5} />
+                  <line x1={cx - Math.min(6, bw * 0.25)} x2={cx + Math.min(6, bw * 0.25)} y1={errBot} y2={errBot} stroke="#0F172A" strokeWidth={1.5} />
+                </>
+              )}
+              {hasSd && (
+                <text x={cx} y={errTop - 6} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#0F172A">{g.cld}</text>
+              )}
+              {rotateLabels ? (
+                <text
+                  x={cx}
+                  y={py + ph + 12}
+                  textAnchor="end"
+                  fontSize={fs - 1.8}
+                  fill="#0F172A"
+                  transform={`rotate(-35 ${cx} ${py + ph + 12})`}
+                >
+                  {lblText}
+                </text>
+              ) : (
+                <text x={cx} y={py + ph + 17} textAnchor="middle" fontSize={fs - 1.2} fill="#0F172A">{lblText}</text>
+              )}
             </g>
           );
         })}
-        <text x={px + pw / 2} y={H - 12} textAnchor="middle" fontSize={fs} fontWeight={600} fill="#1E293B">{style.xLabel || s.xLabel}</text>
+        <text x={px + pw / 2} y={H - 10} textAnchor="middle" fontSize={fs} fontWeight={600} fill="#1E293B">{style.xLabel || s.xLabel}</text>
         <text x={24} y={py + ph / 2} textAnchor="middle" fontSize={fs} fontWeight={600} fill="#1E293B" transform={`rotate(-90 24 ${py + ph / 2})`}>{style.yLabel || s.yLabel}</text>
       </g>
     );
@@ -640,12 +686,23 @@ export const GenericChartSvg: React.FC<GenericChartProps> = ({
 
   if (renderer === 'generic_line_kinetic' && table.summarySpec) {
     const s = table.summarySpec;
-    const ts = rows.map((r) => Number(r[s.xCol]));
-    const ys = rows.map((r) => Number(r[s.meanCol]));
-    const sds = rows.map((r) => Number(r[s.sdCol]));
+    const pts = rows
+      .map((r) => {
+        const t = Number(r[s.xCol]);
+        const y = Number(r[s.meanCol]);
+        const rawSd = r[s.sdCol];
+        const sdNum = rawSd === null || rawSd === undefined || rawSd === '' ? 0 : Number(rawSd);
+        return { t, y, sd: Number.isFinite(sdNum) && sdNum >= 0 ? sdNum : 0 };
+      })
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.y))
+      .sort((a, b) => a.t - b.t);
+    if (pts.length < 3) return empty('Need ≥3 valid time–response observations for kinetic fitting.');
+    const ts = pts.map((p) => p.t);
+    const ys = pts.map((p) => p.y);
+    const sds = pts.map((p) => p.sd);
     const kin = fitPseudoFirstOrder(ts, ys);
-    const maxT = Math.max(...ts) * 1.08;
-    const maxY = Math.max(...ys, kin.erMax) * 1.12;
+    const maxT = Math.max(1e-6, ...ts) * 1.08;
+    const maxY = Math.max(1e-6, ...ys.map((y, i) => y + sds[i]), Number.isFinite(kin.erMax) ? kin.erMax : 0) * 1.12;
     const px = 76;
     const py = headerH + 24;
     const pw = W - px - 36;
@@ -661,8 +718,10 @@ export const GenericChartSvg: React.FC<GenericChartProps> = ({
         <rect x={px} y={py} width={pw} height={ph} fill="none" stroke={axisCol} />
         <path d={curve} fill="none" stroke={pal[0]} strokeWidth={2.2} strokeDasharray="6 3" />
         {ts.map((t, i) => (
-          <g key={t}>
-            <line x1={sx(t)} x2={sx(t)} y1={sy(ys[i] + sds[i])} y2={sy(Math.max(0, ys[i] - sds[i]))} stroke="#0F172A" />
+          <g key={`${t}_${i}`}>
+            {sds[i] > 0 && (
+              <line x1={sx(t)} x2={sx(t)} y1={sy(ys[i] + sds[i])} y2={sy(Math.max(0, ys[i] - sds[i]))} stroke="#0F172A" />
+            )}
             <circle cx={sx(t)} cy={sy(ys[i])} r={4.5} fill={pal[1] ?? '#D55E00'} stroke="#0F172A" />
           </g>
         ))}

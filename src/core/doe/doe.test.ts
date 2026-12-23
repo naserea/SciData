@@ -25,6 +25,8 @@ import {
   escapeCsvCell,
   safeZipEntryName,
 } from '../export/bulkExporter';
+import { detectSummarySpec, parseCsvBytesToTables } from '../ingest/csvParser';
+import { isPlottableTable, recommendChartsForStudy } from '../viz/recommender';
 import { generateAllRelevantFiguresAutomatically } from '../viz/sequentialGenerator';
 import type { StudyProject } from '../types';
 
@@ -407,4 +409,174 @@ test('Published Table Reconstruction, Sequential Figures & Real ZIP Archive Veri
   assert.ok(fNames.includes('FIGURE_INDEX.md'));
   assert.ok(fNames.includes('captions_and_metadata.json'));
   assert.ok(fNames.includes('manifest.json'));
+});
+
+test('Multi-sheet workbook automatically prepares figures for every plottable worksheet and skips metadata blocks', () => {
+  // Broadened summary header detection
+  assert.ok(detectSummarySpec('S1', ['Membrane', 'Recovery (%)', 'Recovery_SD']));
+  assert.ok(detectSummarySpec('S2', ['pH', 'Mean', 'StdDev']));
+  assert.ok(detectSummarySpec('S3', ['Voltage', 'ER (%)', 'SEM (n=3)']));
+  assert.ok(detectSummarySpec('S4', ['Time (min)', 'Response', 'Error']));
+  assert.equal(detectSummarySpec('S5', ['Assigned', 'Dose', 'Concentration']), undefined);
+
+  const enc = (csv: string, name: string, id: string) =>
+    parseCsvBytesToTables(new TextEncoder().encode(csv), 'multi.xlsx', id)[0];
+
+  const tFig3 = {
+    ...enc(
+      [
+        'Membrane,Recovery (%),SD (n = 3)',
+        ...Array.from({ length: 12 }, (_, i) => `M${i + 1},${40 + i * 3},${2 + (i % 3)}`),
+      ].join('\n'),
+      'Fig 3 - Membrane screening',
+      'fig3'
+    ),
+    name: 'Fig 3 - Membrane screening',
+  };
+  const tFig4 = {
+    ...enc(
+      [
+        'PA/AG ratio,Recovery (%),Recovery_SD',
+        '0.5,52,2.1',
+        '1.0,68,1.9',
+        '1.5,83,2.3',
+        '2.0,77,2.0',
+        '2.5,65,2.4',
+      ].join('\n'),
+      'Fig 4 - Membrane composition',
+      'fig4'
+    ),
+    name: 'Fig 4 - Membrane composition',
+  };
+  const tFig5 = {
+    ...enc(
+      [
+        'Donor pH,Recovery (%),Error',
+        '3,45,2.0',
+        '5,72,1.8',
+        '7,84,2.2',
+        '9,61,1.9',
+      ].join('\n'),
+      'Fig 5 - pH effect',
+      'fig5'
+    ),
+    name: 'Fig 5 - pH effect',
+  };
+  const tFig6Time = {
+    ...enc(
+      [
+        'Time (min),Recovery (%),SD (n = 3)',
+        '5,35,2.1',
+        '10,58,1.8',
+        '15,74,1.9',
+        '20,82,1.6',
+        '30,86,1.5',
+      ].join('\n'),
+      'Fig 6 - Extraction time',
+      'fig6'
+    ),
+    name: 'Fig 6 - Extraction time',
+  };
+  const tFig8Cal = {
+    ...enc(
+      [
+        'Concentration (ng/mL),Peak Area',
+        '1,120',
+        '5,590',
+        '10,1180',
+        '20,2340',
+        '50,5900',
+        '100,11750',
+        '200,23600',
+        '500,58900',
+      ].join('\n'),
+      'Fig 8 - Calibration curve — Block 1',
+      'fig8_cal'
+    ),
+    name: 'Fig 8 - Calibration curve — Block 1',
+  };
+  const tFig8Meta1 = {
+    ...enc(
+      ['Parameter,Value', 'Slope,117.8', 'Intercept,4.2'].join('\n'),
+      'Fig 8 - Calibration curve — Regression parameters reported in the paper',
+      'fig8_meta1'
+    ),
+    name: 'Fig 8 - Calibration curve — Regression parameters reported in the paper',
+  };
+  const tFig8Meta2 = {
+    ...enc(
+      ['Label,Text', 'Equation,y = 117.8x + 4.2', 'R2,0.9999'].join('\n'),
+      'Fig 8 - Calibration curve — Equation box shown inside the chart',
+      'fig8_meta2'
+    ),
+    name: 'Fig 8 - Calibration curve — Equation box shown inside the chart',
+  };
+
+  assert.equal(isPlottableTable(tFig3), true);
+  assert.equal(isPlottableTable(tFig4), true);
+  assert.equal(isPlottableTable(tFig5), true);
+  assert.equal(isPlottableTable(tFig6Time), true);
+  assert.equal(isPlottableTable(tFig8Cal), true);
+  assert.equal(isPlottableTable(tFig8Meta1), false);
+  assert.equal(isPlottableTable(tFig8Meta2), false);
+
+  const study: StudyProject = {
+    id: 'multi_wb_test',
+    shortTitle: 'Multi-Sheet Test',
+    isBenchmark: false,
+    createdAt: '2026-12-23',
+    metadata: {
+      title: 'Multi-sheet EME workbook',
+      authors: 'Test',
+      affiliation: '',
+      discipline: 'Analytical Chemistry',
+      studyDesign: 'Multi-sheet',
+      abstract: 'Test',
+      keywords: [],
+      objectives: [],
+      instruments: [],
+      independentVars: [],
+      dependentVars: [],
+      controlledVars: [],
+      groups: [],
+      statisticalMethods: [],
+      equations: [],
+      placeholdersFound: [],
+      source: 'manual',
+    },
+    tables: [tFig3, tFig4, tFig5, tFig6Time, tFig8Cal, tFig8Meta1, tFig8Meta2],
+    activeTableId: tFig3.id,
+    missingSlots: [],
+    referenceFigures: [],
+    discrepancies: [],
+    roleConfig: { covariateCols: [], outcomeCols: [] },
+  };
+
+  const seq = generateAllRelevantFiguresAutomatically(study);
+  const covered = new Set(seq.map((f) => f.spec.tableId));
+
+  // Every plottable worksheet gets automatically prepared
+  assert.ok(covered.has(tFig3.id), 'Fig 3 missing from auto-generated sequence');
+  assert.ok(covered.has(tFig4.id), 'Fig 4 missing from auto-generated sequence');
+  assert.ok(covered.has(tFig5.id), 'Fig 5 missing from auto-generated sequence');
+  assert.ok(covered.has(tFig6Time.id), 'Fig 6 missing from auto-generated sequence');
+  assert.ok(covered.has(tFig8Cal.id), 'Fig 8 calibration curve missing from auto-generated sequence');
+
+  // Non-plottable metadata/equation blocks do NOT spam junk charts
+  assert.equal(covered.has(tFig8Meta1.id), false);
+  assert.equal(covered.has(tFig8Meta2.id), false);
+
+  // Time-series summary sheet generates BOTH ANOVA bar and kinetic fit
+  assert.ok(seq.some((f) => f.spec.tableId === tFig6Time.id && f.spec.renderer === 'generic_line_kinetic'));
+  // Calibration curve sheet generates calibration renderer
+  assert.ok(seq.some((f) => f.spec.tableId === tFig8Cal.id && f.spec.renderer === 'generic_calibration'));
+  // Sequential numbering 1..N is contiguous
+  seq.forEach((f, idx) => assert.equal(f.figureNumber, idx + 1));
+
+  // Studio recommendations also cover all plottable worksheets
+  const studioRecs = recommendChartsForStudy(study);
+  const recCovered = new Set(studioRecs.map((r) => r.tableId));
+  for (const id of [tFig3.id, tFig4.id, tFig5.id, tFig6Time.id, tFig8Cal.id]) {
+    assert.ok(recCovered.has(id), `Studio recommender missed table ${id}`);
+  }
 });

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FileText, Archive, Loader2, ArrowRight } from 'lucide-react';
 import type { ActiveNavSection, SensitivityOptions, StudyProject } from '../core/types';
 import { buildTablesForStudy } from '../core/tables/tableBuilder';
+import { isPlottableTable } from '../core/viz/recommender';
 import { generateAllRelevantFiguresAutomatically } from '../core/viz/sequentialGenerator';
 import { useI18n } from '../core/i18n/I18nContext';
 
@@ -46,6 +47,10 @@ export const ScientificReportView: React.FC<ScientificReportViewProps> = ({
         : generateAllRelevantFiguresAutomatically(study),
     [study]
   );
+  const uncoveredPlottableCount = useMemo(() => {
+    const covered = new Set(figures.map((f) => f.spec.tableId).filter(Boolean));
+    return study.tables.filter((t) => isPlottableTable(t) && !covered.has(t.id)).length;
+  }, [study.tables, figures]);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -185,6 +190,23 @@ export const ScientificReportView: React.FC<ScientificReportViewProps> = ({
                 {tx('Reorder / edit in Figures', 'مرتب‌سازی / ویرایش در نمودارها')} <ArrowRight className="w-3 h-3 rtl:rotate-180" />
               </button>
             </div>
+            {uncoveredPlottableCount > 0 && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {tx(
+                    `${uncoveredPlottableCount} plottable worksheet(s) above are not yet included in this saved figure sequence.`,
+                    `${uncoveredPlottableCount} کاربرگ قابل ترسیم در بالا هنوز در این فهرست ذخیره‌شده نمودارها قرار ندارند.`
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('figures')}
+                  className="font-medium text-amber-900 underline hover:text-amber-950 whitespace-nowrap"
+                >
+                  {tx('Regenerate all figures', 'بازتولید همه نمودارها')}
+                </button>
+              </div>
+            )}
             {figures.length === 0 ? (
               <p className="text-xs text-slate-500">{tx('No figures generated yet.', 'هنوز نموداری تولید نشده است.')}</p>
             ) : (
