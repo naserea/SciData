@@ -2,16 +2,19 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { ALL_PAPER_SECTIONS, ALLOWED_AI_RENDERERS } from './src/core/ai/constants.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = process.env.PORT !== undefined ? Number(process.env.PORT) : 3000;
-const HOST = process.env.HOST || '127.0.0.1';
 const IS_PROD = process.env.NODE_ENV === 'production';
+const PORT =
+  process.env.PORT !== undefined && process.env.PORT.trim() !== ''
+    ? Number(process.env.PORT)
+    : 3000;
+const HOST = process.env.HOST || (IS_PROD ? '0.0.0.0' : '127.0.0.1');
 
 // Shared Gemini client factory (server-side only; never exposes GEMINI_API_KEY)
 function createGeminiClient(): GoogleGenAI | null {
@@ -813,16 +816,29 @@ ${clippedText}
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = options.distDir ?? path.resolve(__dirname, 'dist');
+    const baseDir = process.env.APP_ROOT || __dirname;
+    const distDir = options.distDir ?? path.resolve(baseDir, 'dist');
     app.use(express.static(distDir));
     app.use((req, res) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ error: 'API endpoint not found.' });
         return;
       }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.status(405).json({ error: 'Method not allowed.' });
+        return;
+      }
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
+        res.sendFile(indexHtml, (err) => {
+          if (!err || res.headersSent) return;
+          try {
+            const html = fs.readFileSync(indexHtml, 'utf-8');
+            res.type('html').send(html);
+          } catch {
+            res.status(500).send('Unable to load application.');
+          }
+        });
       } else {
         res.status(404).send('Build output not found. Run npm run build.');
       }
@@ -836,7 +852,16 @@ ${clippedText}
   return listener;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+function isMainEntrypoint(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  const entryUrl = pathToFileURL(path.resolve(entry)).href;
+  return process.platform === 'win32'
+    ? entryUrl.toLowerCase() === import.meta.url.toLowerCase()
+    : entryUrl === import.meta.url;
+}
+
+if (isMainEntrypoint()) {
   startServer().catch((err) => {
     console.error('Failed to start server:', err);
     process.exit(1);

@@ -51,17 +51,24 @@ jobs:
           npm run build:server
       - name: Install desktop packaging tools
         run: npm install --no-save electron@^40.0.0 electron-builder@^26.0.12
+      - name: Clean release output
+        run: node -e "require('node:fs').rmSync('release',{recursive:true,force:true})"
       - name: Package Windows installer
         if: matrix.platform == 'win'
         run: npx electron-builder --win nsis --x64 --publish never
       - name: Package macOS installer
         if: matrix.platform == 'mac'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
       - name: Upload build artefacts
         uses: actions/upload-artifact@v6
         with:
           name: veristat-${{ matrix.platform }}-${{ matrix.arch }}
-          path: release/*
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
           if-no-files-found: error
 
   publish:
@@ -79,14 +86,19 @@ jobs:
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             RELEASE_TAG="${GITHUB_REF_NAME}"
           else
-            RELEASE_TAG="${{ inputs.release_tag }}"
+            RELEASE_TAG="${INPUT_RELEASE_TAG}"
           fi
           if [[ -z "$RELEASE_TAG" ]]; then
             echo "No release tag supplied; cannot publish assets." >&2
+            exit 1
+          fi
+          if [[ ! "$RELEASE_TAG" =~ ^v?[0-9A-Za-z._-]+$ ]]; then
+            echo "Invalid release tag format: $RELEASE_TAG" >&2
             exit 1
           fi
           ASSETS=()

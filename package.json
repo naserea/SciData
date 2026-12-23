@@ -11,7 +11,7 @@
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist server.bundle.mjs",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/core/stats/stats.test.ts src/core/stats/advanced.test.ts src/core/doe/doe.test.ts src/core/storage/compatibility.test.ts src/core/i18n/translations.test.ts src/core/config/developerProfile.test.ts src/core/mapping/dataMappingEngine.test.ts src/core/membrane/membraneEngine.test.ts src/core/plotting/scientificPlotting.test.ts",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.bundle.mjs",
@@ -47,63 +47,5 @@
   "overrides": {
     "esbuild": "^0.28.2"
   },
-  "main": "electron/main.cjs",
-  "build": {
-    "appId": "org.veristatlab.desktop",
-    "productName": "VeriStat Lab",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "dist/**/*",
-      "server.bundle.mjs",
-      "electron/**/*",
-      "package.json",
-      "LICENSE",
-      "node_modules/**/*"
-    ],
-    "asar": true,
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
-      ],
-      "category": "public.app-category.education"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "naserea",
-        "repo": "SciData"
-      }
-    ]
-  }
+  "main": "electron/main.cjs"
 }
