@@ -471,8 +471,18 @@ export interface StudyProject {
   membraneWorkspace?: MembraneWorkspaceState;
 }
 
-export type JournalPreset = 'nature' | 'acs' | 'lancet' | 'elsevier' | 'minimal';
-export type PaletteName = 'okabe_ito' | 'npg' | 'acs' | 'lancet' | 'mono';
+export type JournalPreset = 'origin_pro' | 'nature' | 'acs' | 'lancet' | 'elsevier' | 'minimal';
+export type PaletteName =
+  | 'sci_grayscale'
+  | 'sci_muted_red'
+  | 'sci_mono'
+  | 'sci_blue'
+  | 'sci_custom'
+  | 'okabe_ito'
+  | 'npg'
+  | 'acs'
+  | 'lancet'
+  | 'mono';
 export type ChartFont = 'sans' | 'serif' | 'mono';
 
 export interface ChartStyleConfig {

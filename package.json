@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/core/stats/stats.test.ts src/core/stats/advanced.test.ts src/core/doe/doe.test.ts src/core/storage/compatibility.test.ts src/core/i18n/translations.test.ts src/core/config/developerProfile.test.ts src/core/mapping/dataMappingEngine.test.ts src/core/membrane/membraneEngine.test.ts",
+    "test": "tsx --test src/core/stats/stats.test.ts src/core/stats/advanced.test.ts src/core/doe/doe.test.ts src/core/storage/compatibility.test.ts src/core/i18n/translations.test.ts src/core/config/developerProfile.test.ts src/core/mapping/dataMappingEngine.test.ts src/core/membrane/membraneEngine.test.ts src/core/plotting/scientificPlotting.test.ts",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.bundle.mjs",
     "build:desktop": "npm run build && npm run build:server && electron-builder",
     "dist:win": "npm run build:desktop -- --win nsis --x64",
@@ -22,31 +22,30 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
     "dotenv": "^17.2.3",
-    "express": "^4.21.2",
-    "jspdf": "^4.2.1",
-    "jszip": "^3.10.2",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
-    "pdfjs-dist": "^6.5.438",
-    "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0"
+    "express": "^4.21.2"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
+    "@vitejs/plugin-react": "^6.1.1",
+    "esbuild": "^0.28.2",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
+    "lucide-react": "^0.546.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "electron": "^40.0.0",
-    "electron-builder": "^26.0.12",
-    "esbuild": "^0.27.3"
+    "vite": "^8.3.0"
+  },
+  "overrides": {
+    "esbuild": "^0.28.2"
   },
   "main": "electron/main.cjs",
   "build": {

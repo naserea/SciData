@@ -49,6 +49,8 @@ jobs:
         run: |
           npm run build
           npm run build:server
+      - name: Install desktop packaging tools
+        run: npm install --no-save electron@^40.0.0 electron-builder@^26.0.12
       - name: Package Windows installer
         if: matrix.platform == 'win'
         run: npx electron-builder --win nsis --x64 --publish never

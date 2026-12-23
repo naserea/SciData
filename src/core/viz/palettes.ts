@@ -1,6 +1,36 @@
 import type { ChartFont, ChartStyleConfig, JournalPreset, PaletteName } from '../types';
 
 export const PALETTES: Record<PaletteName, { label: string; colors: string[]; accent: string; neutral: string }> = {
+  sci_grayscale: {
+    label: 'Scientific Grayscale (OriginPro)',
+    colors: ['#A6A6A6', '#737373', '#D9D9D9', '#4D4D4D', '#BFBFBF', '#8C8C8C', '#262626'],
+    accent: '#8C8C8C',
+    neutral: '#595959',
+  },
+  sci_muted_red: {
+    label: 'Muted Red / Salmon (Publication)',
+    colors: ['#E07A70', '#C45B52', '#EAA69F', '#9E3D35', '#D68981', '#B3665E', '#7A2A24'],
+    accent: '#D96B61',
+    neutral: '#737373',
+  },
+  sci_mono: {
+    label: 'Monochrome (Black / White / Grey)',
+    colors: ['#000000', '#FFFFFF', '#A6A6A6', '#595959', '#D9D9D9', '#262626', '#808080'],
+    accent: '#000000',
+    neutral: '#595959',
+  },
+  sci_blue: {
+    label: 'Scientific Blue (Analytical)',
+    colors: ['#4C78A8', '#2E557D', '#89AED0', '#1B3654', '#6A93BC', '#3D6793', '#B0CBE3'],
+    accent: '#4C78A8',
+    neutral: '#5B6B7C',
+  },
+  sci_custom: {
+    label: 'Custom User Colours',
+    colors: ['#8C8C8C', '#E07A70', '#4C78A8', '#6B9080', '#B08968', '#7B6D8D', '#2F3E46'],
+    accent: '#4C78A8',
+    neutral: '#595959',
+  },
   okabe_ito: {
     label: 'Okabe–Ito (Colourblind-safe)',
     colors: ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#000000'],
@@ -37,6 +67,15 @@ export const JOURNAL_PRESETS: Record<
   JournalPreset,
   { label: string; palette: PaletteName; font: ChartFont; showGrid: boolean; fontSize: number; axisStroke: string; bg: string }
 > = {
+  origin_pro: {
+    label: 'OriginPro (Analytical Serif)',
+    palette: 'sci_grayscale',
+    font: 'serif',
+    showGrid: false,
+    fontSize: 12,
+    axisStroke: '#000000',
+    bg: '#FFFFFF',
+  },
   nature: {
     label: 'Nature (Clean Sans)',
     palette: 'okabe_ito',
@@ -85,7 +124,7 @@ export const JOURNAL_PRESETS: Record<
 };
 
 export function fontStackFor(font: ChartFont): string {
-  if (font === 'serif') return '"Source Serif 4", Georgia, "Times New Roman", serif';
+  if (font === 'serif') return '"Times New Roman", Times, Georgia, "Source Serif 4", serif';
   if (font === 'mono') return '"IBM Plex Mono", ui-monospace, monospace';
   return '"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 }

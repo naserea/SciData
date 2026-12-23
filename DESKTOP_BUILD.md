@@ -16,6 +16,7 @@ Requirements: Node.js 22 LTS and npm 10+.
 npm install
 npm run lint
 npm test
+npm install --no-save electron@^40.0.0 electron-builder@^26.0.12
 npm run build:desktop
 ```
 

@@ -35,13 +35,14 @@ import { defaultChartStyle, JOURNAL_PRESETS, PALETTES } from '../core/viz/palett
 import { exportChartPdfFile, exportPngFile, exportSvgFile } from '../core/export/exporters';
 import { ChartDispatcher } from './charts/ChartDispatcher';
 import { FigureDigitiser } from './FigureDigitiser';
+import { ScientificStudioView } from './plotting/ScientificStudioView';
 import { provenanceLabel, provenanceTone } from './OverviewView';
 import { useI18n } from '../core/i18n/I18nContext';
 
 interface FiguresViewProps {
   study: StudyProject;
   sens: SensitivityOptions;
-  initialMode?: 'gallery' | 'sequential' | 'builder' | 'digitiser';
+  initialMode?: 'gallery' | 'sequential' | 'builder' | 'scientific' | 'digitiser';
   initialSelectedId?: string | null;
   onClearInitialSelectedId?: () => void;
   digitiserInit?: { url: string; title: string } | null;
@@ -129,7 +130,7 @@ export const FiguresView: React.FC<FiguresViewProps> = ({
   onNotify,
 }) => {
   const { locale, tx, sectionLabel } = useI18n();
-  const [mode, setMode] = useState<'gallery' | 'sequential' | 'builder' | 'digitiser'>(
+  const [mode, setMode] = useState<'gallery' | 'sequential' | 'builder' | 'scientific' | 'digitiser'>(
     digitiserInit ? 'digitiser' : initialMode
   );
   const [originScope, setOriginScope] = useState<'all' | 'original' | 'additional'>('all');
@@ -416,6 +417,7 @@ export const FiguresView: React.FC<FiguresViewProps> = ({
             {(
               [
                 ['gallery', tx(`Studio (${specs.length})`, `استودیو (${specs.length})`)],
+                ['scientific', tx('OriginPro Studio', 'استودیوی OriginPro')],
                 ['sequential', tx(`Auto-Sequential (${sequentialItems.length})`, `توالی خودکار (${sequentialItems.length})`)],
                 ['builder', tx('Custom Builder', 'سازنده سفارشی')],
                 ['digitiser', tx('Figure Digitiser', 'رقومی‌ساز نمودار')],
@@ -1309,6 +1311,16 @@ export const FiguresView: React.FC<FiguresViewProps> = ({
             Import a dataset first to use the Custom Chart Builder.
           </div>
         )
+      )}
+
+      {/* MODE: ORIGINPRO SCIENTIFIC PLOT STUDIO */}
+      {mode === 'scientific' && (
+        <ScientificStudioView
+          study={study}
+          initialTab="plots"
+          onOpenImport={() => onOpenImportForSlot('custom')}
+          onNotify={onNotify}
+        />
       )}
 
       {/* MODE 3: INTERACTIVE FIGURE DIGITISER */}

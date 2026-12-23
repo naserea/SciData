@@ -69,6 +69,7 @@ import {
 } from './membrane/MembraneRankingSection';
 import { RecoveryCalculatorSection } from './membrane/RecoveryCalculatorSection';
 import { MembraneReportSection } from './membrane/MembraneReportSection';
+import { ScientificStudioView } from './plotting/ScientificStudioView';
 import { useI18n } from '../core/i18n/I18nContext';
 
 interface EmeOptimisationViewProps {
@@ -153,7 +154,7 @@ export const EmeOptimisationView: React.FC<EmeOptimisationViewProps> = ({
   };
 
   // Default to Membrane Library when no dataset is loaded yet, else Library (or user's chosen section)
-  const [section, setSection] = useState<MembraneSubSection>('library');
+  const [section, setSection] = useState<MembraneSubSection | 'originpro'>('library');
 
   const selectedMembrane = useMemo(
     () => library.formulations.find((m) => m.id === workspace.selectedMembraneId) ?? null,
@@ -702,6 +703,19 @@ export const EmeOptimisationView: React.FC<EmeOptimisationViewProps> = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          title={tx('OriginPro Scientific Plots, Multi-Sheet Analysis & Multi-Panel Figures', 'نمودارهای علمی OriginPro، تحلیل چندبرگه‌ای و شکل چندپنله')}
+          onClick={() => setSection('originpro')}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-[11.5px] border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+            section === 'originpro'
+              ? 'border-blue-700 text-blue-700 font-semibold bg-blue-50/40'
+              : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5 shrink-0" />
+          {tx('OriginPro Plots', 'نمودارهای OriginPro')}
+        </button>
       </nav>
 
       {/* SECTION 1: MEMBRANE LIBRARY */}
@@ -1472,6 +1486,16 @@ export const EmeOptimisationView: React.FC<EmeOptimisationViewProps> = ({
           scheffeFit={reportScheffe}
           onUpdateWorkspace={patchWorkspace}
           onSaveTables={(tbls) => onSaveGeneratedTables?.(tbls)}
+          onNotify={notify}
+        />
+      )}
+
+      {/* SECTION 10: ORIGINPRO SCIENTIFIC PLOTS & MULTI-SHEET ANALYSIS */}
+      {section === 'originpro' && (
+        <ScientificStudioView
+          study={study}
+          initialTab="plots"
+          onOpenImport={onOpenImport}
           onNotify={notify}
         />
       )}
