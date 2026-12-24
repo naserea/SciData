@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing GitHub Release tag to upload installers to (for example v1.0.2)'
+        description: 'Existing GitHub Release tag to upload installers to'
         required: true
-        default: 'v1.0.2'
+        default: 'v1.0.3'
 
 permissions:
   contents: write
 
 jobs:
   build:
-    name: Build desktop installers
+    name: Build and publish desktop installers
     strategy:
       fail-fast: false
       matrix:
@@ -34,90 +34,77 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v5
+
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
       - name: Type-check
         run: npm run lint
+
       - name: Run tests
         run: npm test
+
       - name: Build renderer and local service
         run: |
           npm run build
           npm run build:server
+
       - name: Install desktop packaging tools
         run: npm install --no-save electron@^40.0.0 electron-builder@^26.0.12
+
       - name: Clean release output
         run: node -e "require('node:fs').rmSync('release',{recursive:true,force:true})"
+
       - name: Package Windows installer
         if: matrix.platform == 'win'
         run: npx electron-builder --win nsis --x64 --publish never
-      - name: Package macOS installer
+
+      - name: Package macOS installers
         if: matrix.platform == 'mac'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
-      - name: Upload build artefacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: veristat-${{ matrix.platform }}-${{ matrix.arch }}
-          path: |
-            release/*.dmg
-            release/*.zip
-            release/*.exe
-          if-no-files-found: error
 
-  publish:
-    name: Publish GitHub Release assets
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v5
-      - name: Download all installers
-        uses: actions/download-artifact@v7
-        with:
-          path: release
-          merge-multiple: true
-      - name: Publish release assets
+      - name: Publish installers directly to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             RELEASE_TAG="${GITHUB_REF_NAME}"
           else
             RELEASE_TAG="${INPUT_RELEASE_TAG}"
           fi
+
           if [[ -z "$RELEASE_TAG" ]]; then
-            echo "No release tag supplied; cannot publish assets." >&2
+            echo "No release tag supplied." >&2
             exit 1
           fi
+
           if [[ ! "$RELEASE_TAG" =~ ^v?[0-9A-Za-z._-]+$ ]]; then
-            echo "Invalid release tag format: $RELEASE_TAG" >&2
+            echo "Invalid release tag: $RELEASE_TAG" >&2
             exit 1
           fi
-          ASSETS=()
-          while IFS= read -r -d '' file; do
-            ASSETS+=("$file")
-          done < <(find release -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \) -print0)
+
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+
+          mapfile -d '' ASSETS < <(
+            find release -maxdepth 1 -type f \\( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \\) -print0
+          )
 
           if [[ ${#ASSETS[@]} -eq 0 ]]; then
-            echo "No installer files found in the downloaded artefacts." >&2
-            find release -maxdepth 4 -print >&2
+            echo "No installer files were produced." >&2
+            find release -maxdepth 2 -print >&2
             exit 1
           fi
 
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" \
-              --title "VeriStat Lab ${RELEASE_TAG#v}" \
-              --notes "VeriStat Lab desktop release ${RELEASE_TAG}. See the repository README and DESKTOP_BUILD.md for licensing, platform support, and unsigned-install guidance."
-          fi
-
-          printf 'Uploading installer files:\n'
-          printf ' - %s\n' "${ASSETS[@]}"
-          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
+          echo "Publishing ${#ASSETS[@]} installer file(s) to $RELEASE_TAG:"
+          printf ' - %s\\n' "${ASSETS[@]}"
+          gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
