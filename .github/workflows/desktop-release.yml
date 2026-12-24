@@ -95,9 +95,10 @@ jobs:
 
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
 
-          mapfile -d '' ASSETS < <(
-            find release -maxdepth 1 -type f \\( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \\) -print0
-          )
+          ASSETS=()
+          while IFS= read -r -d '' file; do
+            ASSETS+=("$file")
+          done < <(find release -maxdepth 1 -type f \\( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' \\) -print0)
 
           if [[ ${#ASSETS[@]} -eq 0 ]]; then
             echo "No installer files were produced." >&2
